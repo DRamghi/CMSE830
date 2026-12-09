@@ -7,6 +7,18 @@
 This project helps international families compare housing, schools and recorded crime near MSU.
 It covers 172 Census block groups near MSU in Lansing, East Lansing, Okemos and Haslett.
 
+## What is new since the midterm
+
+- **Similar neighborhoods:** for each block group, the 5 block groups with the closest values on 8 standardized
+  variables (KNN with a distance that allows missing values), shown in a comparison popup and on the map.
+- **Evaluation of the similar search** against two baselines (the 5 block groups next door and 5 random ones):
+  external hold-out variables, hiding one variable, and compactness. A check of how missing crime data affect it.
+- **Neighborhood types (PCA + k-means):** 3 types chosen with the elbow and silhouette, shown on a PCA plot and as
+  a map layer and filter.
+- **Linear regression:** whether the city still matters for the share of families with children after income,
+  education and distance are included, with 5-fold cross-validation.
+- **App:** key findings and analysis pages, a how-to guide, neighborhood type filter, and a fuller AI disclosure.
+
 ## How to read the information
 
 - **Schools are a comparison reference, not a confirmed school assignment.** For each block group, the app uses all schools in the school district containing its center point. The school score is their mean available OverallIndex. This does not confirm which district or school an individual home or child would be assigned to.
@@ -31,7 +43,7 @@ No API key or data download is needed.
 
 ## Project files
 
-The following 19 files are in `project/`:
+The following 20 files are in `project/`:
 
 ```text
 .gitignore
@@ -39,10 +51,11 @@ README.md
 requirements.txt
 app.py                      Start the app
 prepare.py                  Clean, join and analyze data
-analysis.ipynb              Data checks, charts and interpretation
+analysis_final.ipynb        Data checks, analysis, evaluation and interpretation
 housing.py                  Variables and radar tiers
 map_utils.py                Map colors, markers and popups
 dashboard.py                Controls and neighborhood details
+analysis_page.py            Data & Prep and Analysis pages
 about_page.py               Data information and AI disclosure
 .streamlit/config.toml      Theme
 map_component/index.html    Map view and clicks
@@ -56,7 +69,23 @@ data/input/gun_incidents.csv
 ```
 
 **Input data → prepare.py → analysis and Streamlit.**
-The app creates its results in `data/processed/`. Open `analysis.ipynb` for the two analysis questions.
+The app creates its results in `data/processed/`. Open `analysis_final.ipynb` for the analysis questions.
+
+## Similar neighborhoods
+
+Click a block group and press **Compare 5 similar neighborhoods** to see the 5 block groups with the closest values on rent,
+home value, household income, households with children, adult education, district school score, recorded crime
+and distance to MSU. Values are standardized (crime counts are log-transformed first), and the distance uses only
+the variables both block groups have, so missing rent is not replaced by a guess. The **Analysis** page compares
+the results with the 5 block groups next door and 5 random ones.
+
+## Neighborhood types
+
+k-means groups the block groups into 3 types (student area, moderate-income family area, higher-income family
+area) using 7 standardized variables: household income, adult education, households with children, poverty,
+vacant housing, distance to MSU and district school score. Rent is left out because it is missing in 54 block
+groups. Choose **Neighborhood type** in **Select Variables** to color the map by type. The **Analysis** page shows
+the types on a PCA plot, how K was chosen and the checks.
 
 ## Data sources
 
@@ -74,4 +103,13 @@ The input files are local study-area extracts.
 
 ## AI use disclosure
 
-I used ChatGPT 6.1 Sol to help find and combine datasets, map the data, and build the Streamlit app. I checked the outputs by running the code and reviewing tables, charts, and the app. I planned the project and made the final decisions about questions, data, and visualizations. I am responsible for validation, interpretation, conclusions, and explaining all submitted work.
+**Tools and use.** I used ChatGPT 6.1 Sol and Claude to help find and combine datasets, write Python and Streamlit code, and check my analysis.
+
+**Example prompts.**
+- "How can I combine Census block-group statistics, block-group boundaries and school district information, and show them together on one map?"
+- "Okemos and Haslett have no police data. Does this missing crime value distort the similar-neighborhood results? Should I drop crime or fill it with a township average?"
+- "My KNN evaluation hides one variable and predicts it. Does this really test the 5 neighborhoods the app shows, or only the method?"
+
+**How I checked the outputs.** I ran every notebook and the app, and compared numbers with the source tables. One example: the first evaluation hid one variable and searched with the other 7, so it did not test the 8-variable result the app actually shows. I pointed this out and changed the main evaluation to use 8 variables that are not used in the search (renters, vacancy, poverty, other language, age groups). I also tested crime by running the search with and without it before deciding to keep it.
+
+**My own work.** I chose the users, the questions, the study area and the data sources, and decided how to handle missing rent and crime, which variables to use for similar neighborhoods and how to evaluate them. I also designed the app from the user's point of view. Beyond checking the numbers statistically, I interpreted the results using the local context of the MSU area so they reflect real housing conditions. I reviewed and edited all interpretations, and I am responsible for all submitted work.

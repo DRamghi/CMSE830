@@ -3,8 +3,16 @@ from pathlib import Path
 from time import perf_counter
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
+from scipy import stats
 from shapely.geometry import Point
+from sklearn.cluster import KMeans
+from sklearn.decomposition import PCA
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import KFold, cross_val_score
+from sklearn.metrics.pairwise import nan_euclidean_distances
+from sklearn.preprocessing import StandardScaler
 
 from housing import MSU_LAT, MSU_LON, STUDY_RADIUS_KM, MIN_STUDY_SHARE, add_tiers, school_levels, METRICS, PROFILE, PEOPLE
 
@@ -13,6 +21,33 @@ DATA = BASE / 'data'
 INPUT_FILES = ['census.csv', 'block_groups.geojson', 'schools.csv',
                'districts.geojson', 'crime.csv', 'crime_coverage.csv', 'gun_incidents.csv']
 CRIME_START, CRIME_END = '2026-04-10', '2026-10-06'
+
+# Variables used to find similar neighborhoods. These are the main variables of the analysis.
+SIMILAR_FEATURES = {
+    'Monthly rent': 'Med_Gross_Rent_ACS_20_24',
+    'Home value': 'Med_House_Value_BG_ACS_20_24',
+    'Household income': 'Med_HHD_Inc_BG_ACS_20_24',
+    'Households with under 18': 'pct_HHD_PPL_Und_18_ACS_20_24',
+    "Bachelor's+ (adults 25+)": 'pct_College_ACS_20_24',
+    'District school average': 'district_overall_mean',
+    'General crime': 'general_crime_count',
+    'Distance to MSU': 'distance_msu_km',
+}
+MIN_FEATURES = 6      # A block group needs at least 6 of the 8 values to be compared.
+N_SIMILAR = 5
+
+# Variables for the neighborhood types (PCA + k-means). Rent is left out because it is missing in 54 block groups.
+CLUSTER_FEATURES = {
+    'Household income': 'Med_HHD_Inc_BG_ACS_20_24',
+    "Bachelor's+ (adults 25+)": 'pct_College_ACS_20_24',
+    'Households with under 18': 'pct_HHD_PPL_Und_18_ACS_20_24',
+    'Poverty': 'pct_Prs_Blw_Pov_Lev_ACS_20_24',
+    'Vacant housing': 'pct_Vacant_Units_ACS_20_24',
+    'Distance to MSU': 'distance_msu_km',
+    'District school average': 'district_overall_mean',
+}
+N_TYPES = 3
+TYPE_NAMES = ['Student area', 'Moderate-income family area', 'Higher-income family area']
 
 
 def study_boundary():
@@ -174,11 +209,197 @@ def run_analysis(data_dir=DATA):
     for column in columns:
         numeric[column] = pd.to_numeric(numeric[column], errors='coerce')
     correlations = numeric.corr()
+    similar = find_similar(blocks)
     output = data_dir / 'processed'
     output.mkdir(exist_ok=True)
     summary.to_csv(output / 'summary.csv', index=False)
     correlations.to_csv(output / 'correlations.csv', index_label='variable')
+    similar.to_csv(output / 'similar.csv', index=False)
     return summary, correlations
+
+
+def scaled_features(blocks):
+    """Standardize the similarity variables so dollars, percents and km have the same weight."""
+    columns = list(SIMILAR_FEATURES.values())
+    values = blocks[columns].apply(pd.to_numeric, errors='coerce').astype(float)
+    # Crime counts are strongly right-skewed (a few block groups have over 100 records).
+    # log(1 + count) keeps those few areas from dominating the distance.
+    values['general_crime_count'] = np.log1p(values['general_crime_count'])
+    # StandardScaler ignores missing values when it calculates the mean and SD, and keeps them missing.
+    scaled = StandardScaler().fit_transform(values)
+    return pd.DataFrame(scaled, index=blocks.GEOID.astype(str), columns=columns)
+
+
+def find_similar(blocks):
+    """For each block group, list the 5 closest block groups in the standardized variable space."""
+    scaled = scaled_features(blocks)
+    enough = scaled.notna().sum(axis=1) >= MIN_FEATURES
+    scaled = scaled[enough]
+    # nan_euclidean_distances uses only the variables both block groups have.
+    # A missing rent (for example, in an area with very few renters) is not filled with a guess.
+    distances = nan_euclidean_distances(scaled.values)
+    geoids = scaled.index.tolist()
+    rows = []
+    for i, geoid in enumerate(geoids):
+        order = np.argsort(distances[i])
+        rank = 0
+        for j in order:
+            if j == i or np.isnan(distances[i, j]):
+                continue
+            rank += 1
+            rows.append({'GEOID': geoid, 'rank': rank, 'similar_GEOID': geoids[j],
+                         'distance': round(float(distances[i, j]), 3)})
+            if rank == N_SIMILAR:
+                break
+    return pd.DataFrame(rows, columns=['GEOID', 'rank', 'similar_GEOID', 'distance'])
+
+
+HOLDOUT = {
+    'Renter households': 'pct_Renter_Occp_HU_ACS_20_24',
+    'Vacant housing': 'pct_Vacant_Units_ACS_20_24',
+    'Poverty': 'pct_Prs_Blw_Pov_Lev_ACS_20_24',
+    'Other language at home': 'pct_Othr_Lang_ACS_20_24',
+    'Aged 18–24': 'pct_Pop_18_24_ACS_20_24',
+    'Aged 25–44': 'pct_Pop_25_44_ACS_20_24',
+    'Aged 45–64': 'pct_Pop_45_64_ACS_20_24',
+    'Aged 65+': 'pct_Pop_65plus_ACS_20_24',
+}
+
+
+def closest_rows(dist):
+    """Row numbers of the 5 smallest distances in each row, leaving out the row itself."""
+    dist = np.where(np.isnan(dist), np.inf, dist)
+    np.fill_diagonal(dist, np.inf)
+    return np.argsort(dist, axis=1)[:, :N_SIMILAR]
+
+
+def mean_error(y, neighbors):
+    """Mean absolute error when the mean of the 5 neighbors predicts the value. Missing values are skipped."""
+    errors = []
+    for i, rows in enumerate(neighbors):
+        known = y[rows][~np.isnan(y[rows])]
+        if not np.isnan(y[i]) and len(known) > 0:
+            errors.append(abs(known.mean() - y[i]))
+    return np.mean(errors)
+
+
+def mean_gap(y, neighbors):
+    """Mean absolute gap between a block group and each of its 5 neighbors. Missing values are skipped."""
+    gaps = []
+    for i, rows in enumerate(neighbors):
+        known = y[rows][~np.isnan(y[rows])]
+        if not np.isnan(y[i]) and len(known) > 0:
+            gaps.append(np.abs(known - y[i]).mean())
+    return np.mean(gaps)
+
+
+def evaluate_similar(blocks):
+    """The three checks of the similar search against two baselines (nearest on map, random), in SD units."""
+    scaled = scaled_features(blocks)
+    scaled = scaled[scaled.notna().sum(axis=1) >= MIN_FEATURES]
+    n = len(scaled)
+    knn = closest_rows(nan_euclidean_distances(scaled.values))
+    centers = blocks.set_index(blocks.GEOID.astype(str)).loc[scaled.index].to_crs(26916).geometry.centroid
+    xy = np.column_stack([centers.x, centers.y])
+    near = closest_rows(np.sqrt(((xy[:, None, :] - xy[None, :, :]) ** 2).sum(axis=2)))
+    rng = np.random.default_rng(830)
+    draws = [np.array([rng.choice(np.delete(np.arange(n), i), N_SIMILAR, replace=False) for i in range(n)])
+             for _ in range(20)]
+
+    def compare(score, values, own):
+        return {'Similar search': score(values, own), 'Nearest on map': score(values, near),
+                'Random': np.mean([score(values, d) for d in draws])}
+
+    raw = blocks.set_index(blocks.GEOID.astype(str)).loc[scaled.index, list(HOLDOUT.values())]
+    holdout = StandardScaler().fit_transform(raw.apply(pd.to_numeric, errors='coerce'))
+    external = pd.DataFrame({name: compare(mean_error, holdout[:, j], knn) for j, name in enumerate(HOLDOUT)}).T
+    hidden = pd.DataFrame({name: compare(mean_error, scaled[col].values,
+                                         closest_rows(nan_euclidean_distances(scaled.drop(columns=col).values)))
+                           for name, col in zip(SIMILAR_FEATURES, scaled.columns)}).T
+    compact = pd.DataFrame({name: compare(mean_gap, scaled[col].values, knn)
+                            for name, col in zip(SIMILAR_FEATURES, scaled.columns)}).T
+    summary = pd.DataFrame({'External hold-out variables (main)': external.mean(),
+                            'Hide one variable and predict it': hidden.mean(),
+                            'Compactness on the 8 search variables': compact.mean()}).T
+    return summary, external
+
+
+def cluster_features(blocks):
+    """Standardized cluster variables. PCA and k-means need complete rows, so only those are kept."""
+    columns = list(CLUSTER_FEATURES.values())
+    values = blocks[columns].apply(pd.to_numeric, errors='coerce')
+    values.index = blocks.GEOID.astype(str)
+    values = values.dropna()
+    scaled = StandardScaler().fit_transform(values)
+    return pd.DataFrame(scaled, index=values.index, columns=list(CLUSTER_FEATURES))
+
+
+REGRESSION_FEATURES = {
+    'Household income ($10k)': 'Med_HHD_Inc_BG_ACS_20_24',
+    "Bachelor's+ (%)": 'pct_College_ACS_20_24',
+    'Distance to MSU (km)': 'distance_msu_km',
+    'District school average': 'district_overall_mean',
+}
+
+
+def linear_fit(y, X):
+    """Ordinary least squares with an intercept. Returns coefficients, p-values and R²."""
+    design = np.column_stack([np.ones(len(X)), X.values])
+    beta = np.linalg.lstsq(design, y, rcond=None)[0]
+    residual = y - design @ beta
+    dof = len(y) - design.shape[1]
+    se = np.sqrt(np.diag(residual @ residual / dof * np.linalg.inv(design.T @ design)))
+    p = 2 * stats.t.sf(np.abs(beta / se), dof)
+    r2 = 1 - residual @ residual / ((y - y.mean()) @ (y - y.mean()))
+    return pd.DataFrame({'coef': beta, 'p': p}, index=['Intercept'] + list(X.columns)), r2
+
+
+def child_regression(blocks):
+    """Share of households with children: city only, area features only, and both (Lansing is the baseline city)."""
+    columns = ['pct_HHD_PPL_Und_18_ACS_20_24'] + list(REGRESSION_FEATURES.values())
+    data = blocks[columns].apply(pd.to_numeric, errors='coerce')
+    data['area_name'] = blocks.area_name.values
+    data = data.dropna()
+    y = data['pct_HHD_PPL_Und_18_ACS_20_24'].values
+    features = data[list(REGRESSION_FEATURES.values())].copy()
+    features.columns = list(REGRESSION_FEATURES)
+    features['Household income ($10k)'] = features['Household income ($10k)'] / 10000
+    cities = pd.get_dummies(data.area_name, dtype=float).drop(columns='Lansing')
+    cities = cities[[city for city in ['East Lansing', 'Okemos', 'Haslett'] if city in cities]]
+    cities.columns = [f'City: {city}' for city in cities.columns]
+    models = {'City only': cities, 'Area features': features,
+              'Area features + city': pd.concat([features, cities], axis=1)}
+    table = pd.DataFrame(index=['Intercept'] + list(features.columns) + list(cities.columns))
+    r2 = {}
+    for name, X in models.items():
+        result, r2[name] = linear_fit(y, X)
+        table[name] = ''
+        table.loc[result.index, name] = [f"{c:.2f}{' *' if p < .05 else ''}" for c, p in zip(result.coef, result.p)]
+    table.loc['R²'] = [f'{r2[name]:.2f}' for name in models]
+    # 5-fold cross-validation: R² on block groups the model did not see when it was fitted.
+    folds = KFold(n_splits=5, shuffle=True, random_state=830)
+    cv = {name: cross_val_score(LinearRegression(), X.values, y, cv=folds, scoring='r2').mean()
+          for name, X in models.items()}
+    table.loc['5-fold CV R²'] = [f'{cv[name]:.2f}' for name in models]
+    table.loc['Block groups'] = [str(len(y))] * len(models)
+    return table, r2, cv
+
+
+def run_clusters(blocks, k=N_TYPES):
+    """PCA for the view and k-means for the neighborhood types, on the same standardized variables."""
+    scaled = cluster_features(blocks)
+    pca = PCA()
+    pcs = pca.fit_transform(scaled)
+    labels = KMeans(n_clusters=k, n_init=20, random_state=42).fit_predict(scaled)
+    # Number the types from the lowest to the highest mean household income, so the names stay fixed.
+    income = pd.Series(scaled['Household income'].values).groupby(labels).mean().sort_values()
+    order = {old: new for new, old in enumerate(income.index)}
+    scores = pd.DataFrame({'GEOID': scaled.index, 'PC1': pcs[:, 0], 'PC2': pcs[:, 1],
+                           'type': [order[label] for label in labels]})
+    loadings = pd.DataFrame(pca.components_[:2].T, index=list(CLUSTER_FEATURES), columns=['PC1', 'PC2'])
+    explained = pd.Series(pca.explained_variance_ratio_,
+                          index=[f'PC{i + 1}' for i in range(len(pca.explained_variance_ratio_))])
+    return scores, loadings, explained
 
 
 def needs_update(outputs, inputs):
@@ -206,7 +427,7 @@ def ensure_data(progress=None, data_dir=DATA):
     if missing:
         raise FileNotFoundError('Missing input files: ' + ', '.join(missing))
     processed = data_dir / 'processed' / 'neighborhoods.geojson'
-    reports = [data_dir / 'processed' / name for name in ['summary.csv','correlations.csv']]
+    reports = [data_dir / 'processed' / name for name in ['summary.csv','correlations.csv','similar.csv']]
     # Use file modification times for the two pipeline stages.
     stages = [
         ('Preprocessing', [processed], inputs + [BASE/'prepare.py', BASE/'housing.py']),

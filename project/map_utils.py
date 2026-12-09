@@ -10,8 +10,9 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import Point
 
-from housing import COLORS, LOWER_IS_BETTER, MSU_LAT, MSU_LON, SCHOOL_COLORS, grade_description
-from prepare import study_boundary
+from housing import (COLORS, LOWER_IS_BETTER, MSU_LAT, MSU_LON, RANK_COLORS, SCHOOL_COLORS, TYPE_COLORS,
+                     grade_description)
+from prepare import TYPE_NAMES, study_boundary
 
 
 def record_html(row):
@@ -163,6 +164,9 @@ def make_map(frame, districts, schools, column, show_bg, show_schools, show_dist
         value = feature["properties"].get(column)
         if column == 'general_crime_count':
             return crime_style(value, crime_max)
+        if column == 'neighborhood_type':
+            color = TYPE_COLORS[int(value)] if pd.notna(value) else '#8b9098'
+            return {'fillColor':color, 'color':'#5b5860', 'weight':.6, 'fillOpacity':.62}
         return metric_style(value,mean,std,column)
 
     # Send only the clicked feature GEOID through a browser event; do not show hover popups.
@@ -256,6 +260,11 @@ def make_map(frame, districts, schools, column, show_bg, show_schools, show_dist
                   f'<div style="height:10px;margin:4px 0;background:linear-gradient(to right,{",".join(CRIME_COLORS)})"></div>'
                   f'<div style="display:flex;justify-content:space-between"><span>1</span><span>{crime_max:,.0f}</span></div>'
                   '<div>Gray: no data</div>')
+    if show_bg and column == 'neighborhood_type':
+        legend = ''.join(f'<div><span style="display:inline-block;width:12px;height:12px;margin-right:5px;'
+                         f'vertical-align:-1px;background:{color}"></span>{name}</div>'
+                         for color, name in zip(TYPE_COLORS, TYPE_NAMES))
+        legend += '<div>Gray: a value is missing · see Analysis</div>'
     if show_crime:
         legend += '<div style="margin-top:4px;color:#b91c1c">● Crime locations · click for date & type</div>'
     if show_gun:
@@ -274,14 +283,33 @@ def make_map(frame, districts, schools, column, show_bg, show_schools, show_dist
     bridge._template = Template('''{% macro script(this, kwargs) %}
     const map = {{this.map_name}}, groups = {{this.group_name}};
     let chosen = null;
-    function highlight(id) {
+    const rankColors = {{this.rank_colors}};
+    const rankLabels = L.layerGroup().addTo(map);
+    // The selected block group has a solid outline. Similar #1-#5 get a rank color and a number label
+    // (similar is ordered by rank), matching the header colors in the popup table.
+    function highlight(id, similar) {
       chosen = id;
-      groups.eachLayer(function(layer) {groups.resetStyle(layer);
-        if(layer.feature.properties.GEOID === id) layer.setStyle({color:'#27212b',weight:3});});
+      similar = similar || [];
+      rankLabels.clearLayers();
+      groups.eachLayer(function(layer) {
+        groups.resetStyle(layer);
+        const geoid = layer.feature.properties.GEOID;
+        const rank = similar.indexOf(geoid);
+        if(rank >= 0) {
+          const color = rankColors[rank % rankColors.length];
+          layer.setStyle({color:'#111111',weight:2.5,dashArray:null,fillColor:color,fillOpacity:.85});
+          L.marker(layer.getBounds().getCenter(), {interactive:false, icon:L.divIcon({className:'',
+            iconSize:[22,22], iconAnchor:[11,11],
+            html:'<div style="width:22px;height:22px;border-radius:50%;background:'+color+';color:#111;'+
+              'border:2px solid #111;box-shadow:0 1px 3px #0006;font:700 12px Arial;line-height:18px;'+
+              'text-align:center">'+(rank+1)+'</div>'})}).addTo(rankLabels);
+        }
+        if(geoid === id) layer.setStyle({color:'#27212b',weight:3,dashArray:null});
+      });
     }
     groups.eachLayer(function(layer) {
       layer.on('click', function(event) {
-        L.DomEvent.stopPropagation(event); highlight(layer.feature.properties.GEOID);
+        L.DomEvent.stopPropagation(event); highlight(layer.feature.properties.GEOID, []);
         window.parent.postMessage({type:'block-click',geoid:chosen},'*');
       });
     });
@@ -295,7 +323,7 @@ def make_map(frame, districts, schools, column, show_bg, show_schools, show_dist
       if(event.data.type === 'restore-map') {
         const view = event.data.view;
         if(view) map.setView(view.center,view.zoom,{animate:false});
-        highlight(event.data.selected);
+        highlight(event.data.selected, event.data.similar);
       }
     });
     document.getElementById(map.getContainer().id).style.height='100vh';
@@ -303,5 +331,6 @@ def make_map(frame, districts, schools, column, show_bg, show_schools, show_dist
     window.parent.postMessage({type:'map-ready'},'*');
     {% endmacro %}''')
     bridge.map_name, bridge.group_name = m.get_name(), polygons.get_name()
+    bridge.rank_colors = json.dumps(RANK_COLORS)
     m.add_child(bridge)
     return m

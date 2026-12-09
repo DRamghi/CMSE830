@@ -1,4 +1,4 @@
-# Upload only the 19 project files listed in README.md.
+# Upload only the 20 project files listed in README.md.
 # Everything else stays local, including outputs, tests, slides and backups.
 /*
 !/.gitignore
@@ -10,7 +10,8 @@
 !/map_utils.py
 !/dashboard.py
 !/about_page.py
-!/analysis.ipynb
+!/analysis_page.py
+!/analysis_final.ipynb
 !/.streamlit/
 !/map_component/
 !/data/

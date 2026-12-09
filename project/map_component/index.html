@@ -5,7 +5,7 @@ html,body {margin:0;overflow:hidden;} iframe {width:100%;height:100%;border:0;di
 <script>
 // Keep pan and zoom state in the browser. Send only block-group clicks to Python.
 const frame = document.getElementById('map');
-let html = '', view = null, selected = null, ready = false;
+let html = '', view = null, selected = null, similar = [], ready = false;
 // Restore the same tab view even when a filter change recreates the outer component.
 const storageKey = 'msu-family-map-state';
 try {
@@ -38,11 +38,13 @@ function resize() {
   send('streamlit:setFrameHeight', {height});
   frame.contentWindow.postMessage({type:'resize-map'}, '*');
 }
-function restore() {frame.contentWindow.postMessage({type:'restore-map',view,selected}, '*');}
+function restore() {frame.contentWindow.postMessage({type:'restore-map',view,selected,similar}, '*');}
 window.addEventListener('message', function(event) {
   const msg = event.data;
   if (event.source === window.parent && msg.type === 'streamlit:render') {
     const args = msg.args;
+    // Python sends the similar block groups of the selected block group.
+    similar = args.similar || [];
     // Do not overwrite the saved user view with the default center while a new layer is loading.
     if (html !== args.html) {ready = false; html = args.html; frame.srcdoc = html;}
     else restore();

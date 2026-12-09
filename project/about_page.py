@@ -21,6 +21,15 @@ def render_about(bg, map_page):
     <p>Lansing · East Lansing · Okemos · Haslett</p>
     <p>At least 70% of each block group's area is within 10 km of MSU Main Library.
     Whole boundaries are shown. Township-labeled block groups are excluded.</p></section>
+    <section class="about-section"><h3>What is new since the midterm</h3><ul>
+    <li><b>Similar neighborhoods:</b> the 5 block groups with the closest values on 8 standardized variables,
+    compared in a popup and on the map.</li>
+    <li><b>Evaluation</b> of the similar search against the 5 block groups next door and 5 random ones, and a check
+    of how missing crime data affect it.</li>
+    <li><b>Neighborhood types</b> from PCA + k-means, shown as a map layer and filter.</li>
+    <li><b>Linear regression</b> on whether the city still matters for families with children, with 5-fold
+    cross-validation.</li>
+    </ul></section>
     <section class="about-section"><h3>Data sources</h3><ul>
     <li><a href="https://www.census.gov/data/developers/data-sets/planning-database.html">2026 Census Planning Database</a>:
     ACS 2020–2024 housing, income, adult education and population estimates.</li>
@@ -42,9 +51,31 @@ def render_about(bg, map_page):
     </ul></section>
     <section class="about-section"><h3>Missing values</h3>
     <p>Gray map areas and N/A mean data are unavailable. Source tables and analysis keep these values blank.</p>
-    <p>Missing radar axes are drawn at the center to connect the polygon, labeled N/A in orange-brown.
-    This does not mean an observed score of zero.</p>
+    <p>On the radar chart, the shape connects only axes with data. Missing axes are skipped and labeled N/A
+    in orange-brown.</p>
+    <p>Rent is missing mostly in areas with very few rental homes. It is not filled with a predicted value;
+    see Data &amp; Prep.</p>
     <p>For crime, zero means no published records in an area with data coverage.
     Missing coverage is not treated as zero crime.</p></section>
     <section class="about-section"><h3>AI use disclosure</h3>
-    <p>I used ChatGPT 6.1 Sol to help find and combine datasets, map the data, and build the Streamlit app. I checked the outputs by running the code and reviewing tables, charts, and the app. I planned the project and made the final decisions about questions, data, and visualizations. I am responsible for validation, interpretation, conclusions, and explaining all submitted work.</p></section>''', unsafe_allow_html=True)
+    <p><b>Tools and use.</b> I used ChatGPT 6.1 Sol and Claude to help find and combine datasets, write Python
+    and Streamlit code, and check my analysis.</p>
+    <p><b>Example prompts.</b></p><ul>
+    <li>"How can I combine Census block-group statistics, block-group boundaries and school district information,
+    and show them together on one map?"</li>
+    <li>"Okemos and Haslett have no police data. Does this missing crime value distort the similar-neighborhood
+    results? Should I drop crime or fill it with a township average?"</li>
+    <li>"My evaluation hides one variable and predicts it. Does this really test the 5 neighborhoods the app
+    shows, or only the method?"</li>
+    </ul>
+    <p><b>How I checked the outputs.</b> I ran every notebook and the app, and compared numbers with the source
+    tables. One example: the first evaluation hid one variable and searched with the other 7, so it did not test
+    the 8-variable result the app actually shows. I pointed this out and changed the main evaluation to use
+    8 variables that are not used in the search (renters, vacancy, poverty, other language, age groups).
+    I also tested crime by running the search with and without it before deciding to keep it.</p>
+    <p><b>My own work.</b> I chose the users, the questions, the study area and the data sources, and decided
+    how to handle missing rent and crime, which variables to use for similar neighborhoods and how to evaluate
+    them. I also designed the app from the user's point of view: which items the radar chart shows and how
+    missing axes are marked, how neighborhood details are laid out, how the map filters (variable, rent limit)
+    work, and how the similar neighborhoods are compared in the popup and on the map. I reviewed and edited all
+    interpretations, and I am responsible for all submitted work.</p></section>''', unsafe_allow_html=True)

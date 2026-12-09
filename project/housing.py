@@ -11,6 +11,10 @@ STUDY_RADIUS_KM = 10
 MIN_STUDY_SHARE = .70
 # Blue follows the preferred direction. Lower rent, poverty and distances are blue.
 COLORS = ["#b84616", "#e87533", "#f4b183", "#f4f1eb", "#9ccbea", "#448dc2", "#17558d"]
+# Similar neighborhoods #1-#5: same colors on the map fill and the popup table header.
+RANK_COLORS = ["#ff2bd6", "#00e5ff", "#76ff03", "#ffea00", "#b388ff"]
+# Neighborhood types from k-means: student, moderate-income family, higher-income family.
+TYPE_COLORS = ["#e8743b", "#4a7fc1", "#2e9e5b"]
 SCHOOL_COLORS = {"Elementary": "#e6a21a", "Middle": "#8a57b2", "High": "#228b73", "Combined": "#454d59"}
 LOWER_IS_BETTER = {'Med_Gross_Rent_ACS_20_24', 'pct_Prs_Blw_Pov_Lev_ACS_20_24',
                    'distance_msu_km', 'nearest_school_km'}
@@ -125,6 +129,8 @@ def format_value(value, unit):
         return f"{value:.1f}%"
     if unit == "score":
         return f"{value:.1f}/100"
+    if unit == "type":
+        return str(value)
     if unit == "count":
         # Individual counts are integers, but mean block-group counts can have decimals.
         return f"{value:,.0f}" if float(value).is_integer() else f"{value:,.1f}"
@@ -240,15 +246,22 @@ def radar_svg(row, tiers=7):
     for level in range(1, tiers + 1):
         svg.append(f'<polygon points="{points([radius * level / tiers] * len(angles))}" fill="none" stroke="#dbe4e1"/>')
     grades = radar_tiers(row, tiers)
-    # Connect all seven axes, drawing missing axes at the center with orange-brown N/A labels.
-    coordinates = points([radius * grade / tiers for grade in grades])
-    svg.append(f'<polygon points="{coordinates}" fill="#24786c" fill-opacity="0.18" stroke="#24786c" stroke-width="2"/>')
+    # Connect only the axes with data. A missing axis is skipped (not drawn at the center),
+    # so the shape does not suggest a value of zero. Its label shows N/A in orange-brown.
+    available = []
+    for angle, grade in zip(angles, grades):
+        if grade > 0:
+            x, y = point(angle, radius * grade / tiers)
+            available.append(f"{x:.1f},{y:.1f}")
+    if len(available) >= 3:
+        svg.append(f'<polygon points="{" ".join(available)}" fill="#24786c" fill-opacity="0.18" stroke="#24786c" stroke-width="2"/>')
     for angle, label, grade in zip(angles, SHORT_LABELS, grades):
         x, y = point(angle, radius)
         svg.append(f'<line x1="{cx}" y1="{cy}" x2="{x:.1f}" y2="{y:.1f}" stroke="#dbe4e1"/>')
         color = '#b57238' if grade == 0 else '#263f38'
-        x, y = point(angle, radius * grade / tiers)
-        svg.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{color}"/>')
+        if grade > 0:
+            x, y = point(angle, radius * grade / tiers)
+            svg.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{color}"/>')
         x, y = point(angle, radius + 36)
         number = 'N/A' if grade == 0 else str(grade)
         # Wrap long axis labels to keep them from overlapping.
