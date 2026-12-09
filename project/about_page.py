@@ -65,7 +65,7 @@ def render_about(bg, map_page):
     and show them together on one map?"</li>
     <li>"Okemos and Haslett have no police data. Does this missing crime value distort the similar-neighborhood
     results? Should I drop crime or fill it with a township average?"</li>
-    <li>"My evaluation hides one variable and predicts it. Does this really test the 5 neighborhoods the app
+    <li>"My KNN evaluation hides one variable and predicts it. Does this really test the 5 neighborhoods the app
     shows, or only the method?"</li>
     </ul>
     <p><b>How I checked the outputs.</b> I ran every notebook and the app, and compared numbers with the source
@@ -75,7 +75,6 @@ def render_about(bg, map_page):
     I also tested crime by running the search with and without it before deciding to keep it.</p>
     <p><b>My own work.</b> I chose the users, the questions, the study area and the data sources, and decided
     how to handle missing rent and crime, which variables to use for similar neighborhoods and how to evaluate
-    them. I also designed the app from the user's point of view: which items the radar chart shows and how
-    missing axes are marked, how neighborhood details are laid out, how the map filters (variable, rent limit)
-    work, and how the similar neighborhoods are compared in the popup and on the map. I reviewed and edited all
-    interpretations, and I am responsible for all submitted work.</p></section>''', unsafe_allow_html=True)
+    them. I also designed the app from the user's point of view. Beyond checking the numbers statistically,
+    I interpreted the results using the local context of the MSU area so they reflect real housing conditions.
+    I reviewed and edited all interpretations, and I am responsible for all submitted work.</p></section>''', unsafe_allow_html=True)
