@@ -128,11 +128,11 @@ gray on the map and as N/A in tables, and it tells the user that this area is mo
 ''')
 
     st.header('4. Crime coverage')
-    coverage = pd.crosstab(bg.area_name, bg.crime_coverage).reindex(CITIES)
-    st.dataframe(coverage, width='content')
-    st.markdown('''**Decision:** police data are available only for Lansing and East Lansing. Areas without coverage
-are N/A, not zero. Charts that compare crime use only Lansing and East Lansing. The counts are published records,
-not rates, because the number of incidents in an area is what a resident experiences.''')
+    st.markdown('''Police data are available only for Lansing and East Lansing.
+
+**Decision:** crime is kept in the analysis. Within Lansing and East Lansing it changes the similar-neighborhood
+results, and it is useful information for families checking an area. Areas without police data (most of Okemos and
+Haslett) are left missing, not set to zero.''')
 
     st.header('5. Preparing the variables for similarity')
     crime = bg['general_crime_count'].dropna()
