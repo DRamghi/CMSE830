@@ -65,8 +65,9 @@ def render_about(bg, map_page):
     and show them together on one map?"</li>
     <li>"Okemos and Haslett have no police data. Does this missing crime value distort the similar-neighborhood
     results? Should I drop crime or fill it with a township average?"</li>
-    <li>"My KNN evaluation hides one variable and predicts it. Does this really test the 5 neighborhoods the app
-    shows, or only the method?"</li>
+    <li>"To test my KNN, I hide one variable, find the 5 nearest neighborhoods, and predict the hidden value from
+    them. This can show that the method works. But does it really show that the 5 neighborhoods the app picks are
+    similar?"</li>
     </ul>
     <p><b>How I checked the outputs.</b> I ran every notebook and the app, and compared numbers with the source
     tables. One example: the first evaluation hid one variable and searched with the other 7, so it did not test

@@ -108,7 +108,7 @@ The input files are local study-area extracts.
 **Example prompts.**
 - "How can I combine Census block-group statistics, block-group boundaries and school district information, and show them together on one map?"
 - "Okemos and Haslett have no police data. Does this missing crime value distort the similar-neighborhood results? Should I drop crime or fill it with a township average?"
-- "My KNN evaluation hides one variable and predicts it. Does this really test the 5 neighborhoods the app shows, or only the method?"
+- "To test my KNN, I hide one variable, find the 5 nearest neighborhoods, and predict the hidden value from them. This can show that the method works. But does it really show that the 5 neighborhoods the app picks are similar?"
 
 **How I checked the outputs.** I ran every notebook and the app, and compared numbers with the source tables. One example: the first evaluation hid one variable and searched with the other 7, so it did not test the 8-variable result the app actually shows. I pointed this out and changed the main evaluation to use 8 variables that are not used in the search (renters, vacancy, poverty, other language, age groups). I also tested crime by running the search with and without it before deciding to keep it.
 
