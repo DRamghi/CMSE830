@@ -11,9 +11,9 @@ It covers 172 Census block groups near MSU in Lansing, East Lansing, Okemos and 
 
 - **Similar neighborhoods:** for each block group, the 5 block groups with the closest values on 8 standardized
   variables (KNN with a distance that allows missing values), shown in a comparison popup and on the map.
-- **Evaluation of the similar search** against two baselines (the 5 block groups next door and 5 random ones):
+- **Evaluation of the similar search** against two baselines (the 5 nearest block groups on the map and 5 random ones):
   external hold-out variables, hiding one variable, and compactness. A check of how missing crime data affect it.
-- **Neighborhood types (PCA + k-means):** 3 types chosen with the elbow and silhouette, shown on a PCA plot and as
+- **Neighborhood types (k-means):** 3 types chosen with the elbow and silhouette, shown on a PCA plot and as
   a map layer and filter.
 - **Linear regression:** whether the city still matters for the share of families with children after income,
   education and distance are included, with 5-fold cross-validation.
@@ -76,14 +76,14 @@ The app creates its results in `data/processed/`. Open `analysis_final.ipynb` fo
 Click a block group and press **Compare 5 similar neighborhoods** to see the 5 block groups with the closest values on rent,
 home value, household income, households with children, adult education, district school score, recorded crime
 and distance to MSU. Values are standardized (crime counts are log-transformed first), and the distance uses only
-the variables both block groups have, so missing rent is not replaced by a guess. The **Analysis** page compares
-the results with the 5 block groups next door and 5 random ones.
+the variables both block groups have, so missing rent is not imputed. The **Analysis** page compares
+the results with the 5 nearest block groups on the map and 5 random ones.
 
 ## Neighborhood types
 
 k-means groups the block groups into 3 types (student area, moderate-income family area, higher-income family
 area) using 7 standardized variables: household income, adult education, households with children, poverty,
-vacant housing, distance to MSU and district school score. Rent is left out because it is missing in 54 block
+vacant housing, distance to MSU and district school score. Rent is excluded because it is missing in 54 block
 groups. Choose **Neighborhood type** in **Select Variables** to color the map by type. The **Analysis** page shows
 the types on a PCA plot, how K was chosen and the checks.
 

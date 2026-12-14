@@ -24,9 +24,9 @@ def render_about(bg, map_page):
     <section class="about-section"><h3>What is new since the midterm</h3><ul>
     <li><b>Similar neighborhoods:</b> the 5 block groups with the closest values on 8 standardized variables,
     compared in a popup and on the map.</li>
-    <li><b>Evaluation</b> of the similar search against the 5 block groups next door and 5 random ones, and a check
+    <li><b>Evaluation</b> of the similar search against the 5 nearest block groups on the map and 5 random ones, and a check
     of how missing crime data affect it.</li>
-    <li><b>Neighborhood types</b> from PCA + k-means, shown as a map layer and filter.</li>
+    <li><b>Neighborhood types</b> from k-means (shown on a PCA plot), used as a map layer and filter.</li>
     <li><b>Linear regression</b> on whether the city still matters for families with children, with 5-fold
     cross-validation.</li>
     </ul></section>

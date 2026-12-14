@@ -198,14 +198,14 @@ def render_analysis(bg, map_page):
 - **Schools:** school scores are generally higher in Okemos, East Lansing and Haslett, while Lansing has lower
   scores that differ a lot between its schools. These are district averages, so they do not tell which school
   a child will actually be assigned to.
-- **Rent:** rent is only weakly related to the other area statistics, so it is hard to guess rent from them.
+- **Rent:** rent is only weakly related to the other area statistics, so it is hard to estimate rent from them.
   Okemos looks highest, but many of its rent values are missing, and the median rent does not separate
   apartment types or show current listing prices.
 - **Crime:** Lansing generally has more recorded crime than East Lansing, and a few Lansing block groups have
   especially many records. These are counts of published records, not rates per person, so busy areas can
   look higher. Okemos and Haslett could not be analyzed because no police data are available there.''')
 
-    st.header('1. What goes with higher rent and more families with children?')
+    st.header('1. What is associated with rent and families with children?')
     left, right = st.columns(2)
     with left:
         st.pyplot(correlation_chart(frame, RENT, 'Rent is only weakly related to other variables'))
@@ -213,7 +213,7 @@ def render_analysis(bg, map_page):
         st.pyplot(correlation_chart(frame, CHILDREN, 'Families with children: mostly higher-income areas'))
     st.caption('Blue = positive, orange = negative. Each correlation uses the block groups that have both values (n). '
                'Crime uses Lansing and East Lansing only.')
-    st.markdown('''Median rent has only weak correlations (all |r| < 0.3), so rent cannot be guessed well from the
+    st.markdown('''Median rent has only weak correlations (all |r| < 0.3), so rent cannot be estimated well from the
 other area statistics. The share of households with children has a moderate positive correlation with household
 income (r ≈ 0.46) and only weak correlations with the other variables. Correlation does not show cause.''')
 
@@ -258,19 +258,19 @@ groups. Haslett and Okemos have few block groups, so their boxes are less certai
     st.markdown("""Okemos has the most families with children and East Lansing the fewest. Is that because of the
 city itself, or because of the area's income, education and distance to MSU? Three linear regressions predict the
 share of households with children (%). Lansing is the baseline city, so a city coefficient is the difference from
-Lansing. * means p < 0.05. 5-fold CV R² is measured on block groups the model did not see when it was fitted.""")
+Lansing. * means p < 0.05. 5-fold cross-validation R² checks for overfitting.""")
     st.dataframe(table, width='stretch')
     st.markdown(f"""With the city alone, Okemos is about 9 percentage points higher than Lansing and East Lansing about
 7 points lower (R² = {r2['City only']:.2f}). With income, education, distance and school score, R² rises to
-{r2['Area features']:.2f}: each extra $10,000 of household income goes with about 2 points more households with
+{r2['Area features']:.2f}: each extra $10,000 of household income is associated with about 2 percentage points more households with
 children. When the city is added to these features, no city difference is significant any more and R² rises only
 to {r2['Area features + city']:.2f}. In 5-fold cross-validation the area features still explain more than the city
 alone ({cv['Area features']:.2f} vs {cv['City only']:.2f}), and adding the city does not improve the prediction
-({cv['Area features + city']:.2f}). So the city differences in families are mostly explained by income, education
+({cv['Area features + city']:.2f}). The city differences in families are mostly explained by income, education
 and distance, not by the city name. The school score is close to a city label (one value per district), so its own
 effect cannot be separated well. This shows association, not cause.""")
 
-    st.header('3. Neighborhood types (PCA + k-means)')
+    st.header('3. Neighborhood types (k-means)')
     scores, loadings, explained = run_clusters(bg)
     X = cluster_features(bg)
     blocks = bg.set_index('GEOID').loc[scores.GEOID]
@@ -278,7 +278,7 @@ effect cannot be separated well. This shows association, not cause.""")
     scores['type_name'] = [TYPE_NAMES[t] for t in scores.type]
     names = ', '.join(name[0].lower() + name[1:] for name in CLUSTER_FEATURES)
     st.markdown(f"""**Method.** k-means groups block groups into types using {len(CLUSTER_FEATURES)} standardized
-variables: {names}. Rent is left out because it is missing in 54 block groups and is only weakly related to the
+variables: {names}. Rent is excluded because it is missing in 54 block groups and is only weakly related to the
 other variables. k-means and PCA need complete rows, so **{len(scores)}** of {len(bg)} block groups are used; the
 others are gray on the map. PCA is used to show the types on one plot and to explain how they differ.""")
 
@@ -296,7 +296,7 @@ others are gray on the map. PCA is used to show the types on one plot and to exp
     with right:
         st.markdown(f"""**Choosing K.** Inertia goes down smoothly, so there is no clear elbow. The silhouette score
 is highest at **K = {N_TYPES}** ({curve.set_index('K').silhouette[N_TYPES]:.2f}), so three types are used.
-A silhouette near 0.3 means the types are real but their borders are not sharp: some block groups sit between
+With a silhouette near 0.3, the borders between types are not very sharp, and some block groups sit between
 two types.""")
 
     left, right = st.columns([1.25, 1])
@@ -367,13 +367,14 @@ another city more than their own.
 High poverty in the student type is likely because many students report low income, so here it does not
 only mean low-income families.""")
 
-    st.markdown(f"""**Limitation:** {len(bg) - len(scores)} block groups are missing a value and have no type, and a
-silhouette near 0.3 means some block groups are close to the border between two types.""")
+    st.markdown(f"""**Limitation:** {len(bg) - len(scores)} block groups have no household income value, so they
+cannot be clustered and have no type. With a silhouette near 0.3, some block groups are close to the border between
+two types.""")
 
     st.header('4. Finding similar neighborhoods')
     names = ', '.join(name[0].lower() + name[1:] for name in SIMILAR_FEATURES)
     st.markdown(f'''
-The types give the big picture, but one type can hold many block groups (85 in the moderate-income family type),
+The types give an overview, but one type can hold many block groups (85 in the moderate-income family type),
 so they cannot point a family to specific block groups that resemble the one it likes. The similar-neighborhood search finds the
 {N_SIMILAR} closest block groups for each block group.
 
@@ -381,7 +382,7 @@ so they cannot point a family to specific block groups that resemble the one it 
 The variables are standardized (see Data & Prep), and the distance between two block groups is the Euclidean
 distance between their z-scores. The {N_SIMILAR} closest block groups are shown as "similar" on the map.
 If a value is missing (for example rent), the distance uses only the variables both block groups have
-(`nan_euclidean_distances` in scikit-learn), so a missing value is not replaced by a guess.
+(`nan_euclidean_distances` in scikit-learn), so missing values are not imputed.
 ''')
 
     similar = pd.read_csv(DATA / 'processed' / 'similar.csv', dtype={'GEOID': str, 'similar_GEOID': str})
@@ -394,8 +395,8 @@ considered.''')
 
     st.subheader('How good are the similar neighborhoods?')
     summary, external = evaluate_cached(bg)
-    st.markdown('''There is no answer key for "similar", so the 5 recommended block groups are compared with two
-simpler ways of choosing 5: **Nearest on map** (the 5 block groups next door) and **Random** (average of 20 random
+    st.markdown('''"Similar" has no ground truth, so the 5 recommended block groups are compared with two
+simpler ways of choosing 5: **Nearest on map** (the 5 block groups with the closest center points) and **Random** (average of 20 random
 draws). Numbers are mean errors in standard-deviation units; **lower is better**.
 - **External hold-out variables (main):** how well the mean of the 5 matches the selected block group on 8 variables
   that the search never uses (renters, vacancy, poverty, other language, four age groups).
@@ -407,9 +408,9 @@ draws). Numbers are mean errors in standard-deviation units; **lower is better**
     with st.expander('External hold-out variables, one by one'):
         st.dataframe(external.style.format('{:.2f}').highlight_min(axis=1, color='#d8eee3'), width='stretch')
     st.markdown(f'''On variables it never used, the search is closest ({summary.iloc[0, 0]:.2f} vs
-{summary.iloc[0, 1]:.2f} next door and {summary.iloc[0, 2]:.2f} random), so the recommended areas also tend to
-have similar residents. The gain over next door is small. Next door is better for values tied to location, such as
+{summary.iloc[0, 1]:.2f} nearest on map and {summary.iloc[0, 2]:.2f} random), so the recommended areas also tend to
+have similar residents. The gain over nearest on map is small. Nearest on map is better for values tied to location, such as
 the school district and distance to MSU (second row), so check those on the map.
-**Failure case:** for the share of households speaking another language at home, next door does slightly better
+**Failure case:** for the share of households speaking another language at home, nearest on map does slightly better
 ({external.loc["Other language at home", "Nearest on map"]:.2f} vs
 {external.loc["Other language at home", "Similar search"]:.2f}); check this value in the People tab.''')

@@ -36,7 +36,7 @@ SIMILAR_FEATURES = {
 MIN_FEATURES = 6      # A block group needs at least 6 of the 8 values to be compared.
 N_SIMILAR = 5
 
-# Variables for the neighborhood types (PCA + k-means). Rent is left out because it is missing in 54 block groups.
+# Variables for the neighborhood types (k-means; PCA is used only to plot them). Rent is excluded because it is missing in 54 block groups.
 CLUSTER_FEATURES = {
     'Household income': 'Med_HHD_Inc_BG_ACS_20_24',
     "Bachelor's+ (adults 25+)": 'pct_College_ACS_20_24',
@@ -236,7 +236,7 @@ def find_similar(blocks):
     enough = scaled.notna().sum(axis=1) >= MIN_FEATURES
     scaled = scaled[enough]
     # nan_euclidean_distances uses only the variables both block groups have.
-    # A missing rent (for example, in an area with very few renters) is not filled with a guess.
+    # A missing rent (for example, in an area with very few renters) is not imputed.
     distances = nan_euclidean_distances(scaled.values)
     geoids = scaled.index.tolist()
     rows = []

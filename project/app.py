@@ -57,7 +57,7 @@ if ran_pipeline:
 def load_data(versions):
     # Include file modification times in the cache key to reload updated data.
     blocks = gpd.read_file(DATA/'processed/neighborhoods.geojson').to_crs(4326)
-    # Neighborhood type from PCA + k-means. Block groups with a missing cluster variable stay blank.
+    # Neighborhood type from k-means. Block groups with a missing cluster variable stay blank.
     types = run_clusters(blocks)[0].set_index('GEOID').type
     blocks['neighborhood_type'] = blocks.GEOID.astype(str).map(types)
     schools = read_schools(DATA/'input')

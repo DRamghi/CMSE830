@@ -290,7 +290,7 @@ def render_app(bg, schools, districts, similar, versions, get_html, map_componen
             if budget is not None:
                 filtered = filtered[filtered[METRICS['Monthly rent'][0]].le(budget)]
             if type_choice is not None:
-                # Show only the block groups of the chosen PCA + k-means type.
+                # Show only the block groups of the chosen k-means type.
                 filtered = filtered[filtered.neighborhood_type.eq(type_choice)]
             # School-level filters affect map markers only. The details tab lists the whole district.
             school_mask = []
